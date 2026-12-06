@@ -17,3 +17,10 @@ echo "Dec 06 02:47:19 srv sshd[9912]: Accepted password for lpic_agent from 10.9
 
 dd if=/dev/zero bs=1500 count=1 2>/dev/null | tr '\0' 'X' > arena/archiv/.payload
 echo -e "\nTOKEN=LPIC1-GREP-MASTER" >> arena/archiv/.payload
+
+# HINT: 1. grep "Failed password" logs/auth.log | awk '{print $11}' | sort | uniq -c | sort -nr
+# HINT: 2. grep -E "0[23]:[0-5][0-9]:.*Accepted" logs/auth.log
+# HINT: 3. find . -type f -name ".*" -size +1024c
+# SOLVE: 1) IP: 10.99.42.77 -> grep "Failed password" logs/auth.log | awk '{print $11}' | sort | uniq -c | sort -nr | head -n1
+# SOLVE: 2) User: lpic_agent -> grep -E "0[23]:.*Accepted" logs/auth.log
+# SOLVE: 3) Datei: ./archiv/.payload | Token: LPIC1-GREP-MASTER -> find . -type f -name ".*" -size +1k -exec cat {} +

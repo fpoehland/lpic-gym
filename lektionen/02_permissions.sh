@@ -18,3 +18,12 @@ chmod 600 arena/bin/deploy.sh
 
 touch arena/bin/suid_tool
 chmod 4755 arena/bin/suid_tool
+
+# HINT: 1. chmod 644 arena/web/*
+# HINT: 2. chmod 750 arena/bin/deploy.sh
+# HINT: 3. chmod 1777 arena/shared (oder chmod +t arena/shared)
+# HINT: 4. find arena/ -perm -4000
+# SOLVE: 1) chmod 644 arena/web/*
+# SOLVE: 2) chmod 750 arena/bin/deploy.sh
+# SOLVE: 3) chmod +t arena/shared
+# SOLVE: 4) find arena/ -perm -4000  (Ergebnis: arena/bin/suid_tool)
