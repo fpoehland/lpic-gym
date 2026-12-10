@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+DECK="$(basename "$PWD")"
+BASE="$HOME/lpic-gym/worlds/nostromo"
+
+if [[ "$PWD" != "$BASE"* ]]; then
+    echo "❌ ERROR: Kein Signal von MU/TH/UR."
+    echo "   Wechsle zuerst aufs Schiff: cd ~/lpic-gym/worlds/nostromo/01_bridge"
+    exit 1
+fi
+
+clear
+echo "==========================================================="
+echo "   USCSS NOSTROMO  |  MU/TH/UR 6000  |  MOTION TRACKER"
+echo "==========================================================="
+echo "    [01_bridge]---[02_medbay]---[03_engineering]"
+echo "                                       |"
+echo "                  [05_airlock]---[04_armory]"
+echo "-----------------------------------------------------------"
+echo "   STANDORT : $DECK"
+
+REF_TIP="ref text"
+
+case "$DECK" in
+  01_bridge)
+    REF_TIP="ref text"
+    ERRORS=()
+    if [[ ! -f "$BASE/01_bridge/code_verified.ok" ]]; then
+        ERRORS+=("Datei 'code_verified.ok' fehlt im aktuellen Verzeichnis.")
+    else
+        CONTENT="$(tr -d ' \n\r' < "$BASE/01_bridge/code_verified.ok")"
+        if [[ "$CONTENT" != "9370" ]]; then
+            ERRORS+=("Falscher Code in 'code_verified.ok' (gefunden: '${CONTENT:-leer}', erwartet: 4-stelliger OVERRIDE-CODE).")
+        fi
+    fi
+
+    if [[ ${#ERRORS[@]} -eq 0 ]]; then
+        echo "   STATUS   : ✅ GESICHERT (Notfall-Code 9370 verifiziert!)"
+        echo "==========================================================="
+        echo "🎉 DECK 01 ABGESCHLOSSEN!"
+        echo "   Weiter zum nächsten Deck: cd ../02_medbay && scan"
+    else
+        echo "   STATUS   : ⚠️  ALARM: Brücken-Protokoll unvollständig!"
+        echo "==========================================================="
+        echo "AUFTRAG (LPIC 103 - Dateien & Suche):"
+        echo "1. Finde die versteckte Log-Datei ('ls -la')."
+        echo "2. Lies den 4-stelligen OVERRIDE-CODE aus."
+        echo "3. Schreibe NUR diesen Code in 'code_verified.ok'."
+        echo "-----------------------------------------------------------"
+        echo "FEHLER-DIAGNOSE:"
+        for err in "${ERRORS[@]}"; do
+            echo "  ❌ $err"
+        done
+    fi
+
+    cat << 'H1' > "$HOME/lpic-gym/arena/hints/hint1"
+=== HINT 1: VERSTECKTE DATEIEN & GREP ===
+Versteckte Dateien beginnen mit einem Punkt (.).
+Zeige sie an mit: ls -la
+Lies den Code aus: grep "OVERRIDE" .muthur_secret.log
+H1
+    cat << 'H2' > "$HOME/lpic-gym/arena/hints/hint2"
+=== HINT 2: CODE KORREKT SPEICHERN ===
+Schreibe NUR die 4 Ziffern in die Prüfdatei:
+  echo "9370" > code_verified.ok
+Danach prüfen mit: scan
+H2
+    ;;
+
+  02_medbay)
+    REF_TIP="ref perms"
+    ERRORS=()
+    PERM=$(stat -c %a "$BASE/02_medbay/facehugger_sample.dat" 2>/dev/null)
+    if [[ ! -f "$BASE/02_medbay/facehugger_sample.dat" ]]; then
+        ERRORS+=("Datei 'facehugger_sample.dat' wurde gelöscht – sie darf nur mit chmod gesperrt werden!")
+    elif [[ "$PERM" != "600" ]]; then
+        ERRORS+=("Rechte von 'facehugger_sample.dat' sind noch $PERM (erwartet: 600).")
+    fi
+
+    if [[ -f "$BASE/02_medbay/ash_trojan.bin" ]]; then
+        ASH_PERM=$(stat -c %a "$BASE/02_medbay/ash_trojan.bin" 2>/dev/null)
+        if [[ "$ASH_PERM" != "4755" ]]; then
+            ERRORS+=("Du hast 'ash_trojan.bin' per chmod geändert ($ASH_PERM), statt sie zu löschen! Entferne sie mit 'rm'.")
+        else
+            ERRORS+=("Manipulierte SUID-Datei 'ash_trojan.bin' (Rechte 4755) liegt noch im Ordner.")
+        fi
+    fi
+
+    if [[ ${#ERRORS[@]} -eq 0 ]]; then
+        echo "   STATUS   : ✅ GESICHERT (Quarantäne aktiv & Trojaner gelöscht!)"
+        echo "==========================================================="
+        echo "🎉 DECK 02 ABGESCHLOSSEN!"
+        echo "   Weiter zum nächsten Deck: cd ../03_engineering && scan"
+    else
+        echo "   STATUS   : ☣️  BIOHAZARD: Quarantäne verletzt!"
+        echo "==========================================================="
+        echo "AUFTRAG (LPIC 104.5 - Rechte & Find):"
+        echo "1. Sperre 'facehugger_sample.dat' auf 600 (nur Besitzer darf lesen/schreiben)."
+        echo "2. Finde die manipulierte SUID-Datei (4755) und lösche sie."
+        echo "-----------------------------------------------------------"
+        echo "FEHLER-DIAGNOSE:"
+        for err in "${ERRORS[@]}"; do
+            echo "  ❌ $err"
+        done
+    fi
+
+    cat << 'H1' > "$HOME/lpic-gym/arena/hints/hint1"
+=== HINT 1: QUARANTÄNE & SUID-SUCHE ===
+1. Rechte ändern: chmod 600 facehugger_sample.dat
+2. SUID-Datei erkennen: ls -la (achte auf das 's' bei -rwsr-xr-x)
+   oder per find: find . -perm -4000
+H1
+    cat << 'H2' > "$HOME/lpic-gym/arena/hints/hint2"
+=== HINT 2: BEFEHLE FÜR MEDBAY ===
+  chmod 600 facehugger_sample.dat
+  rm -f ash_trojan.bin
+Danach prüfen mit: scan
+H2
+    ;;
+
+  03_engineering)
+    REF_TIP="ref ps"
+    ERRORS=()
+    PIDS=$(pgrep -f "nostromo_coolant_leak")
+    if [[ -n "$PIDS" ]]; then
+        ERRORS+=("Prozess 'nostromo_coolant_leak' läuft noch im RAM (PID: $PIDS).")
+    fi
+
+    if [[ ${#ERRORS[@]} -eq 0 ]]; then
+        echo "   STATUS   : ✅ GESICHERT (Reaktor-Kühlung wieder stabil!)"
+        echo "==========================================================="
+        echo "🎉 DECK 03 ABGESCHLOSSEN!"
+        echo "   Weiter zum nächsten Deck: cd ../04_armory && scan"
+    else
+        echo "   STATUS   : 🔥 KRITISCH: Reaktor-Überhitzung!"
+        echo "==========================================================="
+        echo "AUFTRAG (LPIC 103.5 - Prozesse im RAM):"
+        echo "1. Finde 'nostromo_coolant_leak' mit 'ps -eo pid,ni,args | grep [n]ostromo'."
+        echo "2. Beende ihn mit Signal -9 (SIGKILL), da er normales kill ignoriert."
+        echo "-----------------------------------------------------------"
+        echo "FEHLER-DIAGNOSE:"
+        for err in "${ERRORS[@]}"; do
+            echo "  ❌ $err"
+        done
+    fi
+
+    cat << 'H1' > "$HOME/lpic-gym/arena/hints/hint1"
+=== HINT 1: PROZESS IM RAM FINDEN ===
+  ps -eo pid,ni,args | grep [n]ostromo
+Normales 'kill' wird ignoriert – du brauchst Signal -9 (SIGKILL).
+H1
+    cat << 'H2' > "$HOME/lpic-gym/arena/hints/hint2"
+=== HINT 2: PROZESS ABSCHIESSEN ===
+  pkill -9 -f nostromo_coolant_leak
+Danach prüfen mit: scan
+H2
+    ;;
+
+  04_armory)
+    REF_TIP="ref tar"
+    ERRORS=()
+    if [[ ! -f "$BASE/04_armory/flamer_core.bin" ]]; then
+        ERRORS+=("Datei 'flamer_core.bin' fehlt – wurde 'flamer_kit.tar.gz' schon entpackt?")
+    fi
+    if [[ ! -L "$BASE/04_armory/weapon_ready.link" ]]; then
+        ERRORS+=("Symbolischer Link 'weapon_ready.link' fehlt (muss auf 'flamer_core.bin' zeigen).")
+    elif [[ ! -e "$BASE/04_armory/weapon_ready.link" ]]; then
+        ERRORS+=("Symlink 'weapon_ready.link' existiert, zeigt aber ins Leere (dangling link)!")
+    fi
+
+    if [[ ${#ERRORS[@]} -eq 0 ]]; then
+        echo "   STATUS   : ✅ GESICHERT (Flammenwerfer einsatzbereit!)"
+        echo "==========================================================="
+        echo "🎉 DECK 04 ABGESCHLOSSEN!"
+        echo "   Weiter zum Finale: cd ../05_airlock && scan"
+    else
+        echo "   STATUS   : ⚙️  WAFFENKAMMER: Ausrüstung unvollständig!"
+        echo "==========================================================="
+        echo "AUFTRAG (LPIC 104.6 - Archive & Links):"
+        echo "1. Entpacke 'flamer_kit.tar.gz' hier im Ordner ('tar -xzf')."
+        echo "2. Erstelle einen SYMBOLISCHEN Link 'weapon_ready.link', der auf"
+        echo "   'flamer_core.bin' zeigt."
+        echo "-----------------------------------------------------------"
+        echo "FEHLER-DIAGNOSE:"
+        for err in "${ERRORS[@]}"; do
+            echo "  ❌ $err"
+        done
+    fi
+
+    cat << 'H1' > "$HOME/lpic-gym/arena/hints/hint1"
+=== HINT 1: ARCHIV ENTPACKEN & SYMLINK SETZEN ===
+1. Gzip-Tar-Archiv entpacken: tar -xzf flamer_kit.tar.gz
+2. Symlink erstellen: ln -s <ZIEL> <LINK_NAME>
+H1
+    cat << 'H2' > "$HOME/lpic-gym/arena/hints/hint2"
+=== HINT 2: BEFEHLE FÜR ARMORY ===
+  tar -xzf flamer_kit.tar.gz
+  ln -s flamer_core.bin weapon_ready.link
+Danach prüfen mit: scan
+H2
+    ;;
+
+  05_airlock)
+    REF_TIP="ref ps"
+    ERRORS=()
+    if [[ ! -f "$BASE/05_airlock/lockdown.sh" ]]; then
+        ERRORS+=("Skript 'lockdown.sh' fehlt in 05_airlock/.")
+    elif [[ ! -x "$BASE/05_airlock/lockdown.sh" ]]; then
+        ERRORS+=("'lockdown.sh' ist nicht ausführbar (chmod +x fehlt).")
+    fi
+
+    if [[ ! -f "$BASE/05_airlock/bulkhead.sealed" ]]; then
+        ERRORS+=("Sperrdatei 'bulkhead.sealed' fehlt (wurde lockdown.sh schon ausgeführt?).")
+    elif [[ "$(stat -c %a "$BASE/05_airlock/bulkhead.sealed" 2>/dev/null)" != "600" ]]; then
+        ERRORS+=("Rechte von 'bulkhead.sealed' sind nicht 600.")
+    fi
+
+    if pgrep -f "xenomorph_drone" >/dev/null; then
+        ERRORS+=("Kontakt 'xenomorph_drone' ist noch aktiv im Sektor!")
+    fi
+
+    if [[ ${#ERRORS[@]} -eq 0 ]]; then
+        echo "   STATUS   : 🛡️  LUFTSCHLEUSE VERRIEGELT – ÜBERLEBT!"
+        echo "==========================================================="
+        echo "🏆 MISSION ERFOLGREICH! DU HAST DIE NOSTROMO GESICHERT! 🏆"
+        echo "   Alle 5 Decks sind abgeriegelt."
+    else
+        echo "   STATUS   : 🚨 MOTION TRACKER: XENOMORPH IM SEKTOR!"
+        echo "==========================================================="
+        echo "FINALE (LPIC 105 - Bash-Scripting):"
+        echo "Schreibe das ausführbare Skript 'lockdown.sh' und führe es aus,"
+        echo "damit es in einem Durchgang:"
+        echo "1. die Datei 'bulkhead.sealed' erstellt ('touch'),"
+        echo "2. ihre Rechte auf 600 setzt ('chmod 600') und"
+        echo "3. den Prozess 'xenomorph_drone' mit -9 beendet ('pkill -9 -f')."
+        echo "-----------------------------------------------------------"
+        echo "FEHLER-DIAGNOSE:"
+        for err in "${ERRORS[@]}"; do
+            echo "  ❌ $err"
+        done
+    fi
+
+    cat << 'H1' > "$HOME/lpic-gym/arena/hints/hint1"
+=== HINT 1: BASH-SKRIPT GRUNDGERÜST ===
+Ein Skript startet mit dem Shebang #!/usr/bin/env bash
+Danach folgen deine Befehle untereinander.
+Vergiss nicht: chmod +x lockdown.sh und danach ./lockdown.sh ausführen!
+H1
+    cat << 'H2' > "$HOME/lpic-gym/arena/hints/hint2"
+=== HINT 2: KOMPLETTES SKRIPT LOCKDOWN.SH ===
+cat << 'SCR' > lockdown.sh
+#!/usr/bin/env bash
+touch bulkhead.sealed
+chmod 600 bulkhead.sealed
+pkill -9 -f xenomorph_drone
+SCR
+chmod +x lockdown.sh
+./lockdown.sh
+scan
+H2
+    ;;
+
+  *)
+    echo "   STATUS   : Schleuse bereit"
+    echo "==========================================================="
+    echo "Wechsle auf die Brücke, um zu starten: cd 01_bridge && scan"
+    ;;
+esac
+echo "-----------------------------------------------------------"
+echo "Hilfe: hint1 | hint2 | $REF_TIP   (Hinweis: scan/hint/ref sind Spiel-Skripte)"
+echo "==========================================================="

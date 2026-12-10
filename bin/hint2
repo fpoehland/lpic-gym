@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+cat "$HOME/lpic-gym/arena/hints/hint2" 2>/dev/null || echo "Kein hint2 aktiv."

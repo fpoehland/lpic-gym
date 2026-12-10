@@ -1,27 +1,28 @@
 #!/bin/bash
-# LPIC-ARCADE 04: MITNICK IN LITTLE CHINA (Netzwerk, Ports, DNS/Hosts, Sockets - LPIC 109)
+# LPIC-ARCADE 04: MITNICK IN LITTLE CHINA v2 (ss -tulpn, netstat, ip, DNS - LPIC 109)
 
 ARENA="$HOME/lpic-gym/arena"
-trap "pkill -f 'mitnick_port_' 2>/dev/null; rm -rf '$ARENA'; exit" SIGINT SIGTERM EXIT
-pkill -f 'mitnick_port_' 2>/dev/null
+trap "pkill -f 'mitnick_port_|mitnick_udp_' 2>/dev/null; rm -rf '$ARENA'; exit" SIGINT SIGTERM EXIT
+pkill -f 'mitnick_port_|mitnick_udp_' 2>/dev/null
 
 SCORE=0
 LEVEL=1
-TIME_LIMIT=120
+TIME_LIMIT=150
 
 clear
 cat << 'INTRO'
 =============================================
 🐉 LPIC-ARCADE 04: MITNICK IN LITTLE CHINA 🐉
 =============================================
-STORY & MISSION:
+STORY & MISSION (LPIC 109 - Netzwerk):
 Kevin Mitnick hat sich ins Subnetz von Little
-China eingeklinkt, Backdoor-Ports geöffnet
-und lokale Host-Einträge manipuliert!
+China eingeklinkt, einen UDP-Beacon geöffnet
+und Netzwerk-Routen sowie DNS manipuliert!
 - Rechts ist dein Netzwerk-Cockpit:
     cd ~/lpic-gym/arena
-- Tipps jederzeit unter:
-    cat hints/hint1  (oder hint2)
+- Tipps jederzeit von überall abrufen:
+    hint1    (Hinweis 1 / Erklärung)
+    hint2    (Hinweis 2 / Lösungsweg)
 =============================================
 INTRO
 
@@ -33,42 +34,60 @@ else
 fi
 
 setup_level() {
-  pkill -f 'mitnick_port_' 2>/dev/null
+  pkill -f 'mitnick_port_|mitnick_udp_' 2>/dev/null
   rm -rf "$ARENA"
   mkdir -p "$ARENA"/{etc,logs,hints}
 
   case $1 in
     1)
-      # Zufälligen hohen Port öffnen (31000 - 39999)
-      SECRET_PORT=$((RANDOM % 8999 + 31000))
+      # Zufälligen TCP-Köder und geheimen UDP-Port öffnen (31000 - 39999)
+      TCP_DECOY=$((RANDOM % 4000 + 31000))
+      SECRET_UDP=$((RANDOM % 4000 + 35001))
+
       python3 -c "
 import socket, time
-s = socket.socket()
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(('127.0.0.1', $SECRET_PORT))
+s.bind(('127.0.0.1', $TCP_DECOY))
 s.listen(1)
 while True: time.sleep(1)
-" "mitnick_port_$SECRET_PORT" >/dev/null 2>&1 &
+" "mitnick_port_$TCP_DECOY" >/dev/null 2>&1 &
 
-      ANSWER="$SECRET_PORT"
-      TARGET_FILE="$ARENA/backdoor.port"
-      MISSION="LEVEL 1 (Port-Scan): Mitnick hat lokal einen TCP-Port (> 30000) geöffnet! Finde ihn mit 'ss' und speichere die Portnummer in arena/backdoor.port"
+      python3 -c "
+import socket, time
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(('127.0.0.1', $SECRET_UDP))
+while True: time.sleep(1)
+" "mitnick_udp_$SECRET_UDP" >/dev/null 2>&1 &
+
+      ANSWER="$SECRET_UDP"
+      TARGET_FILE="$ARENA/udp_beacon.port"
+      MISSION="LEVEL 1 (Tulpen-Scan): Mitnick hat einen versteckten UDP-Beacon (> 35000) geöffnet! Finde den UDP-Port mit 'ss -tulpn' und speichere ihn in arena/udp_beacon.port"
 
       cat << 'H1' > "$ARENA/hints/hint1"
-=== HINT 1: OFFENE PORTS MIT SS (SOCKET STATISTICS) ===
-Der moderne Nachfolger von netstat ist 'ss'.
-Mit diesen Optionen siehst du alle lauschenden TCP-Ports als Zahlen:
-  ss -tln
-(-t = TCP | -l = listening/lauschend | -n = numerisch, keine Dienstnamen)
-Schau auf 127.0.0.1:<PORT> nach einem Port über 30000!
+=== HINT 1: DIE ESELSBRÜCKE "TULPEN" (ss -tulpn vs. netstat) ===
+Mit 'ss -tln' siehst du nur TCP-Ports – der UDP-Beacon bleibt unsichtbar!
+Nutze die LPIC-Eselsbrücke "TULPEN" für ALLE Ports inkl. Prozessname:
+
+  ss -tulpn
+
+  -t = TCP-Sockets
+  -u = UDP-Sockets (wichtig für DNS, DHCP, NTP & versteckte Beacons!)
+  -l = Listening (alle lauschenden Ports)
+  -p = Program / PID (zeigt den Prozessnamen, z. B. python3)
+  -n = Numerisch (zeigt Portnummern statt Dienstnamen)
+
+(Klassiker-Info: Früher nutzte man 'netstat -tulpn' – die Flags sind identisch!)
 H1
 
       cat << 'H2' > "$ARENA/hints/hint2"
-=== HINT 2: PORTNUMMER SPEICHERN ===
-Du kannst den Port auch direkt herausfiltern:
-  ss -tln | grep "127.0.0.1:3"
-Schreibe NUR die 5-stellige Portnummer in die Zieldatei:
-  echo "DEIN_PORT" > ~/lpic-gym/arena/backdoor.port
+=== HINT 2: UDP-PORT FILTEREN & SPEICHERN ===
+1. Alle offenen UDP-Ports anzeigen:
+   ss -ulpn
+   (Suche auf 127.0.0.1:<PORT> nach einem Port über 35000 mit python3!)
+
+2. Schreibe NUR die 5-stellige Portnummer in die Zieldatei:
+   echo "DEIN_UDP_PORT" > ~/lpic-gym/arena/udp_beacon.port
 H2
       ;;
     2)
@@ -79,64 +98,68 @@ H2
 10.0.0.99       jade-palace.chinatown.local
 192.168.1.55    dragon-gate.chinatown.local
 HOSTS
-      echo "Dec 06 23:11:04 router kernel: MITNICK_SPOOF_ALERT: jade-palace.chinatown.local real_ip=$REAL_IP" > "$ARENA/logs/net.log"
-      echo "Dec 06 23:11:09 router kernel: ARP_CACHE_POISONED on eth0" >> "$ARENA/logs/net.log"
+      echo "Dec 10 20:11:04 router kernel: MITNICK_SPOOF_ALERT: jade-palace.chinatown.local real_ip=$REAL_IP" > "$ARENA/logs/net.log"
+      echo "Dec 10 20:11:09 router kernel: ARP_CACHE_POISONED on eth0" >> "$ARENA/logs/net.log"
 
       MISSION="LEVEL 2 (DNS/Hosts-Spoofing): In etc/hosts zeigt 'jade-palace.chinatown.local' auf eine falsche IP! Lies die echte IP in logs/net.log und korrigiere etc/hosts."
 
       cat << 'H1' > "$ARENA/hints/hint1"
-=== HINT 1: ECHTE IP IN DEN LOGS FINDEN ===
+=== HINT 1: ECHTE IP IN DEN LOGS FINDEN & DNS-REIHENFOLGE ===
 Schau in die Netzwerk-Logs:
   cat ~/lpic-gym/arena/logs/net.log
-Dort steht hinter 'real_ip=' die echte IP-Adresse für jade-palace.chinatown.local.
+
+LPIC-Wissen (Namensauflösung / NSS):
+In /etc/nsswitch.conf steht meist 'hosts: files dns'.
+Deshalb wird /etc/hosts ('files') VOR jedem DNS-Server ('dig'/'host') geprüft!
+(Mit 'getent hosts <name>' prüft Linux genau diese System-Reihenfolge.)
 H1
 
       cat << 'H2' > "$ARENA/hints/hint2"
 === HINT 2: ETC/HOSTS MIT SED KORRIGIEREN ===
-Mit dem Stream-Editor 'sed' ersetzt du Text direkt in einer Datei:
+Ersetze die falsche IP (10.0.0.99) durch die echte IP aus logs/net.log:
   sed -i 's/10.0.0.99/ECHTE_IP/' ~/lpic-gym/arena/etc/hosts
 
-Aufbau des Befehls (LPIC 103.7):
-  -i          = in-place (speichert direkt in der Datei)
-  s/ALT/NEU/  = substitute (ersetzt ALT durch NEU; ein 'g' am Ende = global/alle)
-
-Prüfe danach mit: cat ~/lpic-gym/arena/etc/hosts
+Prüfe danach mit:
+  cat ~/lpic-gym/arena/etc/hosts
 H2
       ;;
     3)
-      KNOCK_PORT=$((RANDOM % 8999 + 41000))
-      KNOCK_TOKEN="LO-PAN-$((RANDOM % 899 + 100))"
-      echo "PORT=$KNOCK_PORT | SECRET_HANDSHAKE=$KNOCK_TOKEN" > "$ARENA/logs/intercept.txt"
+      GW_IP="172.16.99.1"
+      cat << 'NETINFO' > "$ARENA/logs/ip_snapshot.txt"
+=== AUSGABE VON: ip -br a ===
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+eth0             UP             172.16.99.42/24 fe80::20c:29ff:fe1a:2b3c/64
+wg0              DOWN           10.200.0.2/24
 
-      python3 -c "
-import socket
-s = socket.socket()
-s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(('127.0.0.1', $KNOCK_PORT))
-s.listen(1)
-conn, _ = s.accept()
-data = conn.recv(1024).decode().strip()
-if data == '$KNOCK_TOKEN':
-    open('$ARENA/firewall.sealed', 'w').write('OK')
-conn.close()
-s.close()
-" "mitnick_port_$KNOCK_PORT" >/dev/null 2>&1 &
+=== AUSGABE VON: ip route ===
+default via 172.16.99.1 dev eth0 proto static
+172.16.99.0/24 dev eth0 proto kernel scope link src 172.16.99.42
+NETINFO
 
-      MISSION="LEVEL 3 (Packet-Injection): Lies Port & Secret-Handshake aus logs/intercept.txt und sende das Passwort per TCP an 127.0.0.1:<PORT>!"
+      ANSWER="$GW_IP"
+      TARGET_FILE="$ARENA/gateway.ip"
+      MISSION="LEVEL 3 (Routing & Interfaces): Analysiere logs/ip_snapshot.txt ('ip -br a' & 'ip route'). Speichere die IP des Standard-Gateways in arena/gateway.ip!"
 
       cat << 'H1' > "$ARENA/hints/hint1"
-=== HINT 1: DATEN AUSLESEN ===
-Lies die abgefangene Nachricht:
-  cat ~/lpic-gym/arena/logs/intercept.txt
-Du brauchst den PORT (über 41000) und den Code hinter SECRET_HANDSHAKE= (z.B. LO-PAN-123).
+=== HINT 1: INTERFACES & ROUTING VERSTEHEN (ip-Suite) ===
+Die modernen Nachfolger von 'ifconfig' und 'route' sind:
+  ip -br a          -> Zeigt alle Interfaces & IP-Adressen kompakt (-br = brief)
+  ip route (ip r)   -> Zeigt die Routing-Tabelle
+
+Suche in logs/ip_snapshot.txt nach der Zeile, die mit 'default via' beginnt!
+Die IP direkt nach 'default via' ist dein Standard-Gateway (Router).
 H1
 
       cat << 'H2' > "$ARENA/hints/hint2"
-=== HINT 2: TCP-PAKET SENDEN (OHNE EXTRA TOOLS) ===
-Du kannst in der Bash direkt über /dev/tcp oder nc/python senden:
-  echo "LO-PAN-XXX" > /dev/tcp/127.0.0.1/PORT
-(Alternativ: echo "LO-PAN-XXX" | nc 127.0.0.1 PORT)
-Sobald der Server das richtige Passwort empfängt, schließt er die Firewall!
+=== HINT 2: GATEWAY-IP EXTRAHIEREN & SPEICHERN ===
+Lies die Datei aus:
+  cat ~/lpic-gym/arena/logs/ip_snapshot.txt
+
+Oder filtere die Zeile direkt mit grep/awk:
+  grep "^default" ~/lpic-gym/arena/logs/ip_snapshot.txt | awk '{print $3}'
+
+Speichere die IP in ~/lpic-gym/arena/gateway.ip:
+  echo "172.16.99.1" > ~/lpic-gym/arena/gateway.ip
 H2
       ;;
   esac
@@ -145,23 +168,19 @@ H2
 check_level() {
   case $1 in
     1)
-      if [ -f "$TARGET_FILE" ]; then
-        USER_VAL=$(tr -d ' \r\n' < "$TARGET_FILE")
-        [ "$USER_VAL" == "$ANSWER" ] && return 0
-      fi
+      [ -f "$TARGET_FILE" ] && [ "$(tr -d ' \n\r' < "$TARGET_FILE")" == "$ANSWER" ]
       ;;
     2)
-      grep -q "^${REAL_IP}[[:space:]]\+jade-palace.chinatown.local" "$ARENA/etc/hosts" 2>/dev/null && return 0
+      grep -q "$REAL_IP[[:space:]]\+jade-palace.chinatown.local" "$ARENA/etc/hosts" 2>/dev/null && ! grep -q "10.0.0.99" "$ARENA/etc/hosts" 2>/dev/null
       ;;
     3)
-      [ -f "$ARENA/firewall.sealed" ] && return 0
+      [ -f "$TARGET_FILE" ] && [ "$(tr -d ' \n\r' < "$TARGET_FILE")" == "$ANSWER" ]
       ;;
   esac
-  return 1
 }
 
-while [ "$LEVEL" -le 3 ]; do
-  setup_level "$LEVEL"
+while [ $LEVEL -le 3 ]; do
+  setup_level $LEVEL
   ELAPSED=0
   clear
 
@@ -178,43 +197,35 @@ while [ "$LEVEL" -le 3 ]; do
     echo "MISSION:"
     echo "$MISSION" | fold -s -w 45
     echo "---------------------------------------------"
-    echo "SPICKZETTEL (rechts im 2. Fenster):"
-    echo "  In Ordner:  cd ~/lpic-gym/arena"
-    echo "  Tipps:      cat hints/hint1  (oder hint2)"
-    echo "  Ports:      ss -tln"
-    echo "  IP/Netz:    ip a  /  ip r"
-    echo "  TCP-Send:   echo 'CODE' > /dev/tcp/127.0.0.1/PORT"
+    echo "SPICKZETTEL (rechts im 2. Fenster tippen):"
+    echo "  Ports/PIDs: ss -tulpn   (alt: netstat -tulpn)"
+    echo "  Interfaces: ip -br a    | Routing: ip route"
+    echo "  DNS-Check:  dig +short  | getent hosts <name>"
+    echo "  Hilfe:      hint1       | hint2"
     echo "============================================="
 
-    if check_level "$LEVEL"; then
+    if check_level $LEVEL; then
       echo ""
-      echo "🟢 VERBINDUNG GESICHERT! (+100 PUNKTE)       "
-      tput ed
+      echo "✅ LEVEL $LEVEL GELÖST! (+100 Punkte)"
       SCORE=$((SCORE + 100))
-      read -p ">>> Drücke [ENTER] für das nächste Level! <<<"
+      sleep 2
+      LEVEL=$((LEVEL + 1))
       break
-    else
-      echo "⏳ Mitnick ist noch im Netz...               "
-      echo "   Hilfe nötig? cat ~/lpic-gym/arena/hints/hint1"
     fi
-    tput ed
 
     if [ "$USE_TIMER" -eq 1 ] && [ "$ELAPSED" -ge "$TIME_LIMIT" ]; then
       echo ""
-      echo "💥 ZEIT ABGELAUFEN! Mitnick entkommt. Score: $SCORE"
-      pkill -f 'mitnick_port_' 2>/dev/null
-      exit 0
+      echo "💥 ZEIT ABGELAUFEN! Mitnick ist entkommen."
+      exit 1
     fi
 
     sleep 1
     ELAPSED=$((ELAPSED + 1))
   done
-
-  LEVEL=$((LEVEL + 1))
 done
 
 clear
 echo "============================================="
-echo "🏆 LITTLE CHINA IST SICHER! MITNICK GESTOPPT!"
-echo "   Endstand: $SCORE / 300 Punkte"
+echo "🏆 ALLE 3 NETZWERK-LEVEL ABGESCHLOSSEN! 🏆"
+echo "   Endstand: $SCORE Punkte"
 echo "============================================="
