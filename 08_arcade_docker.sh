@@ -47,21 +47,28 @@ setup_level() {
 
   case $1 in
     1)
-      # Kaputte YAML mit Tab, fehlendem Doppelpunkt und falscher Einrueckung
       printf "services:\n\tweb:\n    image nginx:alpine\n  ports:\n      - \"8080:80\"\n" > "$ARENA/broken-compose.yml"
       MISSION="LEVEL 1 (YAML-Syntax retten): In 'broken-compose.yml' stecken 3 typische YAML-Fehler (Tab statt Leerzeichen, fehlender Doppelpunkt nach image, falsche Einrueckung von ports). Repariere die Datei!"
 
       cat << 'H1' > "$ARENA/hints/hint1"
-=== HINT 1: DIE 3 GOLDENEN YAML-REGELN ===
-1. NIEMALS Tabulatoren (\t) nutzen - immer 2 Leerzeichen pro Ebene!
-2. Nach jedem Schluessel folgt ein Doppelpunkt + Leerzeichen (z.B. 'image: nginx:alpine').
-3. 'image:' und 'ports:' gehoeren auf dieselbe Einrueckungs-Ebene (4 Leerzeichen unter 'web:').
+=== HINT 1: MIT NANO OEFFNEN & TABS SICHTBAR MACHEN ===
+1. Tabs entlarven:
+     cat -A broken-compose.yml
+   -> Alles was als '^I' angezeigt wird, ist ein verbotener Tabulator!
+   -> Das '$' am Zeilenende zeigt nur das normale Zeilenende (das ist okay).
+
+2. Datei im Editor oeffnen:
+     nano broken-compose.yml
+   (Speichern in nano: Strg+O -> Enter | Beenden: Strg+X)
 H1
 
       cat << 'H2' > "$ARENA/hints/hint2"
-=== HINT 2: SAUBERE STRUKTUR IN BROKEN-COMPOSE.YML ===
-So muss ~/lpic-gym/arena/broken-compose.yml aussehen:
+=== HINT 2: DIE 3 FIXES IN NANO ===
+1. '^I' vor 'web:' loeschen und durch genau 2 Leerzeichen ersetzen.
+2. Doppelpunkt ergaenzen: 'image: nginx:alpine'
+3. 'ports:' auf genau 4 Leerzeichen einruecken (genau wie 'image:').
 
+So muss ~/lpic-gym/arena/broken-compose.yml am Ende aussehen:
 services:
   web:
     image: nginx:alpine
@@ -73,23 +80,23 @@ H2
       MISSION="LEVEL 2 (YAML selbst schreiben): Erstelle die Datei 'docker-compose.yml' mit einem Service namens 'app', dem Image 'alpine:latest', 'container_name: nostromo-app' und dem Befehl 'command: sleep 300'!"
 
       cat << 'H1' > "$ARENA/hints/hint1"
-=== HINT 1: AUFBAU DER DOCKER-COMPOSE.YML ===
-Unter 'services:' rueckst du 'app:' um 2 Leerzeichen ein.
-Darunter rueckst du die 3 Eigenschaften um 4 Leerzeichen ein:
-  image: ...
-  container_name: ...
-  command: ...
+=== HINT 1: NEUE DATEI MIT NANO ANLEGEN ===
+1. Oeffne eine neue Datei im Editor:
+     nano docker-compose.yml
+2. Ruecke mit der Leertaste ein (NIEMALS Tab!):
+   - 'services:' (0 Leerzeichen)
+   - '  app:' (2 Leerzeichen)
+   - '    image: ...' / 'container_name: ...' / 'command: ...' (je 4 Leerzeichen)
+3. Speichern mit Strg+O -> Enter, schliessen mit Strg+X.
 H1
 
       cat << 'H2' > "$ARENA/hints/hint2"
-=== HINT 2: FERTIGE VORLAGE ===
-cat << 'YAML' > ~/lpic-gym/arena/docker-compose.yml
+=== HINT 2: FERTIGE VORLAGE ZUM ABTIPPEN ODER EINFUEGEN ===
 services:
   app:
     image: alpine:latest
     container_name: nostromo-app
     command: sleep 300
-YAML
 H2
       ;;
     3)
@@ -116,9 +123,7 @@ check_level() {
     1)
       FILE="$ARENA/broken-compose.yml"
       [ ! -f "$FILE" ] && return 1
-      # Keine Tabs erlaubt
       grep -q $'\t' "$FILE" && return 1
-      # Korrekte Einrueckung und Doppelpunkte pruefen
       grep -qE "^services:[[:space:]]*$" "$FILE" && \
       grep -qE "^  web:[[:space:]]*$" "$FILE" && \
       grep -qE "^    image:[[:space:]]+nginx:alpine[[:space:]]*$" "$FILE" && \
