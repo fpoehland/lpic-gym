@@ -266,5 +266,5 @@ H2
     ;;
 esac
 echo "-----------------------------------------------------------"
-echo "Hilfe: hint1 | hint2 | $REF_TIP   (Hinweis: scan/hint/ref sind Spiel-Skripte)"
+echo "Hilfe: hint1 | hint2 | $REF_TIP | note "<text>" | ref my_notes   (Hinweis: scan/hint/ref sind Spiel-Skripte)"
 echo "==========================================================="

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+DIR="$HOME/lpic-gym/docs/ref"
+if [ -z "$1" ]; then
+  echo "Verfügbare Spickzettel:"
+  ls -1 "$DIR" | sed 's/\.txt$//'
+  exit 0
+fi
+cat "$DIR/$1.txt" 2>/dev/null || echo "❌ Thema '$1' nicht gefunden."

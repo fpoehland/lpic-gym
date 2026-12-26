@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+FILE="$HOME/lpic-gym/docs/ref/my_notes.txt"
+mkdir -p "$(dirname "$FILE")"
+echo "[$(date +%H:%M)] $*" >> "$FILE"
+echo "✅ Gespeichert in my_notes.txt"

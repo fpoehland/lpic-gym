@@ -1,0 +1,3 @@
+[00:02] Idee FHS-Deck: Verirrte Dateien (vmlinuz, fstab, syslog) in die richtigen FHS-Ordner (/boot, /etc, /var/log) einsortieren
+[00:07] Deck mit Scripting muss noch dazu
+[00:07] evtl die lösung der decks per script als quest
